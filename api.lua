@@ -209,6 +209,84 @@ function Api:document(id)
     return self:get("/blocks?id=" .. id)
 end
 
+local function str(v)
+    return type(v) == "string" and v ~= "" and v or nil
+end
+
+local function readTask(t)
+    if type(t) ~= "table" or not str(t.id) then return nil end
+    local info = type(t.taskInfo) == "table" and t.taskInfo or {}
+    local at = type(t.location) == "table" and t.location or {}
+    local place = { type = str(at.type) }
+    if place.type == "document" then
+        if type(at.documentId) == "string" and at.documentId:match("^[%w%-_]+$") then
+            place.doc_id, place.title = at.documentId, str(at.title) or _("Untitled")
+        else
+            place.type = nil
+        end
+    elseif place.type == "dailyNote" then
+        place.date = str(at.date)
+        if not place.date then place.type = nil end
+    end
+    return {
+        id = t.id,
+        markdown = type(t.markdown) == "string" and t.markdown or "",
+        state = str(info.state) or "todo",
+        scheduled = str(info.scheduleDate),
+        deadline = str(info.deadlineDate),
+        finished = str(t.completedAt) or str(t.canceledAt),
+        repeats = type(t["repeat"]) == "table" or nil,
+        place = place,
+    }
+end
+
+--- @param list string "active", "upcoming", "inbox" or "logbook"
+--- @return table|nil list of { id, markdown, state, scheduled, deadline, finished, repeats, place }
+function Api:tasks(list)
+    local data, err, code = self:get("/tasks?scope=" .. list)
+    if not data then return nil, err, code end
+    local out = {}
+    for __, t in ipairs(type(data.items) == "table" and data.items or {}) do
+        out[#out + 1] = readTask(t)
+    end
+    return out
+end
+
+-- A date that is to be removed, or not to be set by Craft itself, has to be sent
+-- as JSON null. The encoder cannot be given that, so a marker is replaced.
+local NULL = "craftnull9d3e1f"
+
+local function sendTasks(api, method, data)
+    local body = json.encode(data):gsub('"' .. NULL .. '"', "null")
+    local answer, err, code = api:request(method, "/tasks", body)
+    if not answer then return nil, err, code end
+    local first = type(answer.items) == "table" and readTask(answer.items[1])
+    if not first then return nil, _("Craft sent an unreadable answer.") end
+    return first
+end
+
+--- Adds a task to the inbox.
+--- @param date string|nil YYYY-MM-DD
+function Api:addTask(markdown, date)
+    return sendTasks(self, "POST", { tasks = { {
+        markdown = markdown,
+        taskInfo = { scheduleDate = date or NULL },
+        location = { type = "inbox" },
+    } } })
+end
+
+--- @param change table any of markdown, state ("todo" or "done") and scheduled
+---   (YYYY-MM-DD, or false to remove the date)
+function Api:updateTask(id, change)
+    local info
+    if change.state or change.scheduled ~= nil then
+        local date = change.scheduled
+        if date == false then date = NULL end
+        info = { state = change.state, scheduleDate = date }
+    end
+    return sendTasks(self, "PUT", { tasksToUpdate = { { id = id, markdown = change.markdown, taskInfo = info } } })
+end
+
 --- Adds an image to the end of a document, or below the block `after`.
 function Api:uploadImage(doc_id, name, data, after)
     local where = after and ("position=after&siblingId=" .. after) or ("position=end&pageId=" .. doc_id)

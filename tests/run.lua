@@ -3,7 +3,7 @@
 local here = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
 local interpreter = arg[-1] or "luajit"
 local failed = 0
-for _, name in ipairs{ "i18n", "retry", "sort", "search" } do
+for _, name in ipairs{ "i18n", "retry", "sort", "search", "tasks" } do
     local status = os.execute("'" .. interpreter .. "' '" .. here .. name .. ".lua'")
     if status ~= 0 and status ~= true then failed = failed + 1 end
 end

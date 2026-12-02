@@ -34,6 +34,7 @@ local Bridge = sibling("penbridge", "craft_penbridge")
 local Canvas = sibling("canvas", "craft_canvas")
 local View = sibling("view", "craft_view")
 local Order = sibling("order", "craft_order")
+local Tasks = sibling("tasks", "craft_tasks")
 
 local Craft = WidgetContainer:extend{
     name = "craft",
@@ -87,7 +88,7 @@ end
 -- A level of the browser: the top, or one folder.
 local ROOT = {}
 local DAILY = { id = "daily_notes", name = _("Daily notes"), folders = {} }
-local STAR, FOLDER, PLUS = "\226\152\133 ", "\226\150\184 ", "\239\188\139 "
+local STAR, FOLDER, PLUS, BOX = "\226\152\133 ", "\226\150\184 ", "\239\188\139 ", "\226\152\144 "
 
 local PLACE_NAMES = { unsorted = _("Unsorted"), templates = _("Templates"), daily_notes = _("Daily notes") }
 
@@ -136,6 +137,7 @@ function Craft:browse()
         if source and source.url ~= api.url then
             Store.removeData("folders")
             Store.removeData("documents")
+            for __, list in ipairs(Tasks.LISTS) do Store.removeData("tasks-" .. list) end
         end
         Store.saveData("source", { url = api.url })
     end
@@ -157,6 +159,7 @@ end
 
 function Craft:items(level)
     if level.results then return resultItems(level) end
+    if level.tasks then return self:taskItems(level) end
     local items = {}
     local how = sortOrder()
     local function note(doc, starred)
@@ -187,6 +190,9 @@ function Craft:items(level)
         if tree then text = text .. " (" .. _("in Unsorted") .. ")" end
         items[#items + 1] = { text = PLUS .. text, action = "new" }
     end
+    if not level.folder then
+        items[#items + 1] = { text = BOX .. _("Tasks"), list = "hub" }
+    end
     if tree then
         for __, f in ipairs(tree) do
             if f.id ~= "templates" or (f.count or 0) > 0 then folder(f) end
@@ -212,6 +218,13 @@ function Craft:items(level)
     return items
 end
 
+local function levelTitle(level)
+    if level.query then return _("Found") .. ": " .. level.query end
+    if level.tasks == "hub" then return _("Tasks") end
+    if level.tasks then return Tasks.NAMES[level.tasks] end
+    return level.folder and folderName(level.folder) or _("Craft notes")
+end
+
 function Craft:openLevel(level)
     local plugin = self
     local entry = { level = level }
@@ -221,9 +234,8 @@ function Craft:openLevel(level)
         -- draws here. The strip left over kept showing whatever was there
         -- before, such as the buttons of a note just closed.
         name = "craft_notes",
-        title = level.query and (_("Found") .. ": " .. level.query)
-            or level.folder and folderName(level.folder) or _("Craft notes"),
-        multilines_show_more_text = level.results ~= nil,
+        title = levelTitle(level),
+        multilines_show_more_text = level.results ~= nil or (level.tasks and level.tasks ~= "hub") or false,
         item_table = self:items(level),
         covers_fullscreen = true,
         is_borderless = true,
@@ -232,12 +244,18 @@ function Craft:openLevel(level)
         title_bar_left_icon = "appbar.menu",
         onLeftButtonTap = function()
             guard(function()
-                if level.results then plugin:askSearch(level.within) else plugin:listActions(level) end
+                if level.results then plugin:askSearch(level.within)
+                elseif level.tasks then plugin:taskListActions(level)
+                else plugin:listActions(level) end
             end)
         end,
         onMenuSelect = function(__, item)
             guard(function()
-                if item.action == "refresh" then plugin:refresh(level)
+                if item.task then plugin:taskActions(level, item.task)
+                elseif item.list then plugin:openLevel({ tasks = item.list })
+                elseif item.action == "newtask" then plugin:newTask(level)
+                elseif item.action == "refresh" and level.tasks then plugin:refreshTasks(level)
+                elseif item.action == "refresh" then plugin:refresh(level)
                 elseif item.action == "new" then plugin:newNote(level)
                 elseif item.action == "search" then plugin:askSearch(level.folder)
                 elseif item.folder then plugin:openLevel({ folder = item.folder })
@@ -255,6 +273,7 @@ function Craft:openLevel(level)
     self.levels[#self.levels + 1] = entry
     UIManager:show(entry.menu)
     if level.results then return end
+    if level.tasks then return self:tasksOpened(level) end
     local has_notes = level.folder or not Store.loadData("folders")
     if not level.folder and not Store.loadData("folders") and not Store.loadList() then
         self:refresh(level)
@@ -882,5 +901,7 @@ function Craft:saveAll(level)
         end)
     end)
 end
+
+Tasks.install(Craft, { notify = notify, guard = guard, busy = busy, online = online, choose = choose })
 
 return Craft

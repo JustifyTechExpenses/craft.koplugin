@@ -18,6 +18,8 @@ KOReader project.
   handwriting directly below it.
 - **Add** text or a handwritten page to the end of a note.
 - **Create** new notes.
+- **Tasks:** see what is due today, upcoming, in the inbox and completed. Tick
+  tasks off, edit them, set their date and add new ones.
 - **Pin** notes to the top of the list.
 - **Read offline:** every note you open is kept on the device.
 
@@ -25,7 +27,8 @@ It never deletes anything in Craft.
 
 ## What it does not do
 
-- Delete, move or rename notes or folders.
+- Delete, move or rename notes, folders or tasks.
+- Set deadlines, repeats or reminders on tasks.
 - Edit pictures, tables, code blocks or drawings made in Craft.
 - Turn handwriting into text. A handwritten page arrives in Craft as a picture
   and cannot be changed afterwards.
@@ -75,7 +78,7 @@ slightly between Craft versions.
 
 | Setting | Choose |
 |---|---|
-| What to connect | **All Documents** for folders, search across everything and new notes. **Selected Documents** also works, for reading and editing only those, without folders or new notes. |
+| What to connect | **All Documents** for folders, search across everything, new notes and tasks. **Selected Documents** also works, for reading and editing only those, without folders or new notes; tasks have not been tried with it. |
 | Permission | **Read and write** |
 | Access mode | **API Key**. Do not use *Public*, where the address alone gives access. |
 
@@ -111,6 +114,20 @@ gesture settings.
 | Menu button, top left | Search, new note, sort order, update from Craft, save for offline reading |
 
 Search looks for the words you type as one phrase.
+
+### Tasks
+
+Open **Tasks** in the list. It holds **Today and overdue**, **Upcoming**,
+**Inbox** (open tasks) and **Completed** (the latest 200).
+
+| Action | Result |
+|---|---|
+| Tap a task | **Tick off** or **Untick**, **Edit**, **Date…**, and **Open note** for a task that lives in a note |
+| **New task** | Add a task to the inbox. From *Today and overdue* it gets today's date, from *Upcoming* tomorrow's. |
+| **Date…** | Today, tomorrow, a typed date such as `24.12.` or `2026-12-24`, or remove the date |
+
+Open tasks inside notes that have no date are not collected in these lists; tick
+them in their note.
 
 ### A note
 
@@ -178,6 +195,7 @@ one.
 |---|---|
 | `main.lua` | Menu entry, lists, search and all actions |
 | `view.lua` | The page-by-page note view |
+| `tasks.lua` | Task lists and actions |
 | `canvas.lua`, `ink.lua`, `penbridge.lua` | Handwriting |
 | `api.lua` | Craft API client |
 | `editor.lua` | Changes to notes, each read back to verify it |
@@ -206,6 +224,10 @@ Observed while building this, in case it saves you time:
 - A connection for selected documents has no folder list (404) and cannot create
   documents.
 - Search matches several words as one phrase.
+- A task's text is returned with a `- [ ]` checkbox and can be updated with or
+  without it. Sending `scheduleDate: null` removes the date.
+- The `inbox` task list includes completed tasks, and `logbook` can contain open
+  ones.
 - A changed text block must remain a single block, and a literal `<` must be sent
   as `\<`.
 
