@@ -1,0 +1,2 @@
+CRAFT_API_URL=https://connect.craft.do/links/YOUR-CONNECTION/api/v1
+CRAFT_API_KEY=YOUR-API-KEY

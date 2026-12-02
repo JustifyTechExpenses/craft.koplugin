@@ -1,0 +1,6 @@
+# your connection to Craft holds a secret key: never commit it
+craft-connection.txt
+
+.DS_Store
+._*
+*.part
